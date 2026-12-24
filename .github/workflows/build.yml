@@ -1,0 +1,44 @@
+name: Build collector image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  UPSTREAM_COMMIT: cc41da6569b5a866e540c528bec765bbfea5f0ba
+  IMAGE: ghcr.io/eaglessoft/peppol-reporting-collector
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: phax/peppol-reporting-collector
+          ref: ${{ env.UPSTREAM_COMMIT }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Package collector
+        run: |
+          mvn -B -ntp -f upstream/pom.xml -DskipTests package
+          cp upstream/peppol-reporting-collector-webapp/target/peppol-reporting-collector-webapp-0.1.0-SNAPSHOT.jar collector.jar
+          sha256sum collector.jar
+      - name: Build and publish image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$IMAGE:sha-${UPSTREAM_COMMIT:0:7}"
+          docker build --file Containerfile --tag "$tag" --label "org.opencontainers.image.revision=$UPSTREAM_COMMIT" .
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$tag"
