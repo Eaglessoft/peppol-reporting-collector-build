@@ -10,6 +10,7 @@ permissions:
 env:
   UPSTREAM_COMMIT: cc41da6569b5a866e540c528bec765bbfea5f0ba
   IMAGE: ghcr.io/eaglessoft/peppol-reporting-collector
+  IMAGE_VERSION: 0.1.0
 
 jobs:
   publish:
@@ -42,3 +43,7 @@ jobs:
           docker build --file Containerfile --tag "$tag" --label "org.opencontainers.image.revision=$UPSTREAM_COMMIT" .
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker push "$tag"
+          for alias in "$IMAGE_VERSION" latest; do
+            docker tag "$tag" "$IMAGE:$alias"
+            docker push "$IMAGE:$alias"
+          done
